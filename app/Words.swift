@@ -36,13 +36,17 @@ enum Words {
     }
 
     static func program(_ cmd: String) -> String? {
-        var words = cmd.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init)
-        if words.first == "cd", let i = words.firstIndex(where: { $0 == "&&" || $0 == ";" }) { words.removeFirst(i + 1) }
-        while let w = words.first, w.contains("=") { words.removeFirst() }
-        guard let first = words.first else { return nil }
-        let name = (first.trimmingCharacters(in: CharacterSet(charactersIn: "\"'(")) as NSString).lastPathComponent
-        guard (1...30).contains(name.count), name.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else { return nil }
-        return name
+        var c = cmd
+        for sep in ["&&", "||", ";", "|", "\n"] { c = c.replacingOccurrences(of: sep, with: "\u{1F}") }
+        for part in c.split(separator: "\u{1F}") {
+            var words = part.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            while let w = words.first, w.contains("=") || w == "export" || w == "set" || w == "-e" { words.removeFirst() }
+            guard let first = words.first, first != "cd", !first.hasPrefix("#") else { continue }
+            let name = (first.trimmingCharacters(in: CharacterSet(charactersIn: "\"'(")) as NSString).lastPathComponent
+            guard (1...30).contains(name.count), name.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else { return nil }
+            return name
+        }
+        return nil
     }
 
     static func text(of content: Any?) -> String {
