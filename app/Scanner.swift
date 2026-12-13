@@ -392,7 +392,7 @@ final class Scanner {
 
     static func stat(_ p: String) -> (size: UInt64, mtime: Date)? {
         var s = Darwin.stat()
-        guard Darwin.stat(p, &s) == 0 else { return nil }
+        guard posixStat(p, &s) == 0 else { return nil }
         let t = TimeInterval(s.st_mtimespec.tv_sec) + TimeInterval(s.st_mtimespec.tv_nsec) / 1e9
         return (UInt64(max(0, s.st_size)), Date(timeIntervalSince1970: t))
     }
@@ -406,6 +406,8 @@ final class Scanner {
         return iso.date(from: s) ?? isoPlain.date(from: s)
     }
 }
+
+private func posixStat(_ p: String, _ s: UnsafeMutablePointer<Darwin.stat>) -> Int32 { stat(p, s) }
 
 final class Watcher {
     private var stream: FSEventStreamRef?
