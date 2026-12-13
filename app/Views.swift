@@ -113,6 +113,7 @@ struct TopBar: View {
                 Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 28)
             }
             .buttonStyle(SegButtonStyle(on: false))
+            .focusable(false)
             .axButton("Close", id: "close") { AppDelegate.shared.window?.performClose(nil) }
         }
         .padding(.leading, 84).padding(.trailing, 12)
@@ -156,6 +157,7 @@ struct FilterRow: View {
                     }
                 }
                 .buttonStyle(SegButtonStyle(on: store.filter == f))
+                .focusable(false)
                 .axButton(f.rawValue.capitalized, id: "filter-" + f.rawValue.lowercased(), value: "\(store.count(f))") { store.filter = f }
             }
         }
@@ -256,7 +258,7 @@ struct WorkerCard: View {
         if w.context > 0 { p.append(Words.tokens(w.context) + " context") }
         if let s = w.started { p.append("started " + WorkerCard.hm.string(from: s)) }
         if w.status != .running { p.append("last " + WorkerCard.hm.string(from: w.lastAt)) }
-        return p.joined(separator: "  \u{00B7}  ")
+        return p.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: "  \u{00B7}  ")
     }
 
     var body: some View {
@@ -333,6 +335,7 @@ struct WorkerCard: View {
             HStack(spacing: 10) {
                 Button("SHOW IN FINDER") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.path)]) }
                     .buttonStyle(SiteButtonStyle())
+                    .focusable(false)
                     .axButton("Show in Finder", id: "finder-" + w.id) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.path)]) }
                 Text((w.path as NSString).lastPathComponent).font(Site.mono(11)).foregroundStyle(Site.mu).lineLimit(1)
             }

@@ -7,7 +7,7 @@ enum Words {
         switch name {
         case "Bash":
             let d = s("description")
-            return d.isEmpty ? "Bash: a command" : "Bash: " + clip(d, 90)
+            return d.isEmpty ? (program(s("command")).map { "Bash: runs " + $0 } ?? "Bash: a command") : "Bash: " + clip(d, 90)
         case "Read": return "Reading " + file("file_path")
         case "Edit", "MultiEdit": return "Editing " + file("file_path")
         case "Write": return "Writing " + file("file_path")
@@ -33,6 +33,16 @@ enum Words {
             }
             return name
         }
+    }
+
+    static func program(_ cmd: String) -> String? {
+        var words = cmd.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init)
+        if words.first == "cd", let i = words.firstIndex(where: { $0 == "&&" || $0 == ";" }) { words.removeFirst(i + 1) }
+        while let w = words.first, w.contains("=") { words.removeFirst() }
+        guard let first = words.first else { return nil }
+        let name = (first.trimmingCharacters(in: CharacterSet(charactersIn: "\"'(")) as NSString).lastPathComponent
+        guard (1...30).contains(name.count), name.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else { return nil }
+        return name
     }
 
     static func text(of content: Any?) -> String {
