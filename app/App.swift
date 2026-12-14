@@ -1,13 +1,12 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 4
+let VERSION = 5
 let APP_NAME = "Workers (Mantra)"
 
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     static let shared = AppDelegate()
-    var item: NSStatusItem!
     var window: NSWindow?
     var clock: Timer?
     let store = Store.shared
@@ -16,32 +15,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if CommandLine.arguments.contains("--dump") { Scanner.shared.dump(); exit(0) }
         let app = NSApplication.shared
         app.delegate = AppDelegate.shared
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         app.run()
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         mainMenu()
-        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.autosaveName = "workers"
-        if let b = item.button {
-            b.image = HoverCard.pipedIcon(AppDelegate.mark())
-            b.imagePosition = .imageLeading
-            b.toolTip = nil
-            b.setAccessibilityLabel(APP_NAME)
-        }
-        let menu = NSMenu()
-        menu.delegate = self
-        item.menu = menu
-        setCount(0)
-        HoverCard.attach(to: item) { [weak self] in self?.card() ?? HoverCard.Content(name: APP_NAME, what: "", state: "") }
-
         if store.filter == .all { Scanner.shared.setHorizon(days: 7) }
         Scanner.shared.onUpdate = { [weak self] ws in
             guard let self else { return }
             self.store.workers = ws
             self.store.loaded = true
-            self.setCount(ws.filter { $0.status == .running }.count)
+            self.dockBadge()
         }
         Scanner.shared.start()
 
@@ -92,27 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
 
-    func setCount(_ n: Int) {
-        guard let b = item.button else { return }
-        let t = NSMutableAttributedString(string: " \(n)", attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: n > 0 ? NSColor.labelColor : NSColor.secondaryLabelColor])
-        t.append(HoverCard.rightPipe())
-        b.attributedTitle = t
-        b.setAccessibilityValue("\(n) running")
+    func dockBadge() {
+        let n = store.running.count
+        NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
     }
 
-    func card() -> HoverCard.Content {
-        let run = store.running
-        let lines = run.prefix(4).map { w in Words.clip("\(w.modelName) \u{00B7} \(w.desc): \(w.doing)", 70) }
-        return HoverCard.Content(
-            name: APP_NAME, what: "Claude Code workers on this Mac and what each one does",
-            state: run.isEmpty ? "NONE RUNNING" : "\(run.count) RUNNING \u{00B7} \(store.finishedToday) FINISHED TODAY",
-            stateColor: run.isEmpty ? .secondaryLabelColor : NSColor(srgbRed: 1, green: 0xb5 / 255.0, blue: 0x6b / 255.0, alpha: 1),
-            lines: lines.isEmpty ? ["No worker is running now"] : Array(lines))
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func fill(_ menu: NSMenu) {
         menu.removeAllItems()
         let run = store.running
         let head = NSMenuItem(title: run.isEmpty ? "No worker is running" : "\(run.count) running \u{00B7} \(store.finishedToday) finished today",
@@ -131,8 +101,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open Workers", action: #selector(openWindow), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Check for update", action: #selector(checkUpdate), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit \(APP_NAME)", action: #selector(quit), keyEquivalent: "q").target = self
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) { fill(menu) }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let m = NSMenu(); fill(m); return m
     }
 
     @objc func openWorker(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { show(worker: id) } }
@@ -148,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         am.addItem(.separator())
         am.addItem(withTitle: "Quit \(APP_NAME)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = am
+        let wkItem = NSMenuItem(); bar.addItem(wkItem)
+        let wk = NSMenu(title: "Workers")
+        wk.delegate = self
+        wkItem.submenu = wk
         let editItem = NSMenuItem(); bar.addItem(editItem)
         let em = NSMenu(title: "Edit")
         em.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
@@ -160,21 +138,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NSApp.mainMenu = bar
     }
 
-
-    static func mark() -> NSImage {
-        let img = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { r in
-            NSColor.black.setFill(); NSColor.black.setStroke()
-            let c = NSPoint(x: r.midX, y: r.midY)
-            NSBezierPath(ovalIn: NSRect(x: c.x - 3, y: c.y - 3, width: 6, height: 6)).fill()
-            let ring = NSBezierPath(ovalIn: NSRect(x: c.x - 6.5, y: c.y - 6.5, width: 13, height: 13))
-            ring.lineWidth = 1.6
-            ring.stroke()
-            return true
-        }
-        img.isTemplate = true
-        img.accessibilityDescription = APP_NAME
-        return img
-    }
 
     static func dot(_ c: Color) -> NSImage {
         let ns = NSColor(c)

@@ -33,6 +33,7 @@ final class Tracked {
     var started: Date?
     var lastAt: Date?
     var done = false
+    var handedBack = false          // its last call was SubagentHandback: the report is delivered, the worker is over
     var tools = 0
     var partial = false, skipPartialLine = false, headRead = false
     var outByMsg: [String: Int] = [:]
@@ -221,7 +222,7 @@ final class Scanner {
         if head.range(of: Scanner.roleAssistant) != nil {
             parseAssistant(t, line)
         } else if head.range(of: Scanner.roleUser) != nil {
-            t.done = false
+            if !t.handedBack { t.done = false }
             if head.range(of: Scanner.userText) != nil, t.lastAt != nil {
                 let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
                 let ts = Scanner.date(o?["timestamp"] as? String) ?? t.mtime
@@ -236,6 +237,7 @@ final class Scanner {
               let m = o["message"] as? [String: Any] else { return }
         let ts = Scanner.date(o["timestamp"] as? String) ?? t.mtime
         t.lastAt = ts
+        t.handedBack = false
         if t.started == nil { t.started = ts }
         if let model = m["model"] as? String, !model.hasPrefix("<") { t.model = model }
         if let id = m["id"] as? String, let u = m["usage"] as? [String: Any] {
@@ -247,6 +249,10 @@ final class Scanner {
             switch b["type"] as? String {
             case "tool_use":
                 t.tools += 1
+                if (b["name"] as? String) == "SubagentHandback" {
+                    t.handedBack = true
+                    if let msg = (b["input"] as? [String: Any])?["message"] as? String { t.lastFull = msg }
+                }
                 let w = Words.tool(b["name"] as? String ?? "a tool", b["input"] as? [String: Any] ?? [:])
                 t.actions.append(WAction(time: ts, words: Mask.clean(w)))
                 trimActions(t)
@@ -259,7 +265,7 @@ final class Scanner {
             }
         }
         if let stop = m["stop_reason"] as? String {
-            t.done = (stop == "end_turn" || stop == "refusal")
+            t.done = (stop == "end_turn" || stop == "refusal" || t.handedBack)
             if t.done { t.finalText = Mask.clean(Words.lines(t.lastFull, 10)) }
         }
     }
