@@ -9,7 +9,7 @@ extension Color {
 }
 
 enum Site {
-    static let bg = Color(hex: 0x171411)       // --bg  the page
+    static let bg = Color(hex: 0x000000)       // pure black ground (the site itself keeps #171411)
     static let sf = Color(hex: 0x1e1a16)       // --sf  surfaces: the bar, cards, dialogs
     static let rs = Color(hex: 0x28221c)       // --rs  raised: button hover
     static let hi = Color(hex: 0x332b23)       // --hi  the chosen segment
@@ -24,7 +24,7 @@ enum Site {
     static let blue = Color(hex: 0x7cc4ff)     // the site's blue accent
     static let violet = Color(hex: 0xc8a2ff)   // the site's violet accent
     static let onAccent = Color(hex: 0x1a0f05) // text on an orange button
-    static let nsBg = NSColor(srgbRed: 0x17 / 255.0, green: 0x14 / 255.0, blue: 0x11 / 255.0, alpha: 1)
+    static let nsBg = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
 
     static func sans(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .system(size: s, weight: w) }
     static func mono(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .system(size: s, weight: w, design: .monospaced) }

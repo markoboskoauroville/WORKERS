@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 3
+let VERSION = 4
 let APP_NAME = "Workers (Mantra)"
 
 @main

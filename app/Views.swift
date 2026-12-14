@@ -118,7 +118,7 @@ struct TopBar: View {
         }
         .padding(.leading, 84).padding(.trailing, 12)
         .frame(height: 48)
-        .background(Site.sf)
+        .background(Site.bg)
         .onChange(of: top) { _, v in AppDelegate.shared.window?.level = v ? .floating : .normal }
     }
 }
