@@ -273,7 +273,7 @@ final class Scanner {
     }
 
     func parseAssistant(_ t: Tracked, _ line: UnsafeRawBufferPointer) {
-        guard let o = Bytes.json(line), let m = o["message"] as? [String: Any], (m["role"] as? String) == "assistant" else { return }
+        guard let o = Bytes.json(line), let m = o["message"] as? [String: Any], (o["type"] as? String) == "assistant" else { return }   // not a saved request
         let ts = Bytes.date(o["timestamp"] as? String) ?? t.mtime
         t.lastAt = ts
         t.handedBack = false

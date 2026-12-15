@@ -26,6 +26,7 @@ struct UsageReport: Equatable {
     struct Row: Equatable, Identifiable { let id: String; let name: String; var sum = Sum(); var model = [Int](repeating: 0, count: Model.allCases.count)
         var parts: [Row] = [] }
     var span = Span.day
+    var rolling = false                      // SESSION without a reported 5-hour window: simply the last 5 hours
     var start = Date.distantPast, end = Date.distantPast
     var buckets: [Bucket] = []
     var models = [Sum](repeating: Sum(), count: Model.allCases.count)
@@ -207,28 +208,29 @@ final class Ledger {
     }
 
 
-    static func window(_ span: Span, now: Date, sessionReset: Date?, cal: Calendar = .current) -> (start: Date, end: Date, edges: [Date]) {
+    static func window(_ span: Span, now: Date, sessionReset: Date?, cal: Calendar = .current) -> (start: Date, end: Date, edges: [Date], rolling: Bool) {
         switch span {
         case .session:
             let start: Date
+            var rolling = false
             if let r = sessionReset, r > now, r.timeIntervalSince(now) <= 5 * 3600 { start = r.addingTimeInterval(-5 * 3600) }
-            else { start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900 - 19 * 900) }
-            return (start, start.addingTimeInterval(5 * 3600), (0...20).map { start.addingTimeInterval(Double($0) * 900) })
+            else { rolling = true; start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 900).rounded(.down) * 900 - 19 * 900) }
+            return (start, start.addingTimeInterval(5 * 3600), (0...20).map { start.addingTimeInterval(Double($0) * 900) }, rolling)
         case .day:
             let s = cal.startOfDay(for: now), e = cal.date(byAdding: .day, value: 1, to: s)!
             var edges: [Date] = [], t = s
             while t < e { edges.append(t); t = t.addingTimeInterval(3600) }
-            return (s, e, edges + [e])
+            return (s, e, edges + [e], false)
         case .week:
             let today = cal.startOfDay(for: now)
             let edges = (-6...1).map { cal.date(byAdding: .day, value: $0, to: today)! }
-            return (edges[0], edges[7], edges)
+            return (edges[0], edges[7], edges, false)
         }
     }
 
     func report(_ span: Span, now: Date = Date(), sessionReset: Date? = nil) -> UsageReport {
         let w = Ledger.window(span, now: now, sessionReset: sessionReset)
-        var r = UsageReport(span: span, start: w.start, end: w.end, done: done, total: listed ? total : max(1, total))
+        var r = UsageReport(span: span, rolling: w.rolling, start: w.start, end: w.end, done: done, total: listed ? total : max(1, total))
         r.buckets = zip(w.edges, w.edges.dropFirst()).map { UsageReport.Bucket(start: $0, end: $1) }
         let lo = UInt32(w.start.timeIntervalSince1970), hi = UInt32(w.end.timeIntervalSince1970)
         let edges = w.edges.map { UInt32($0.timeIntervalSince1970) }
@@ -311,7 +313,6 @@ final class Ledger {
     }
 
     func load() {
-        savedAt = Date()
         guard let cache, let d = try? Data(contentsOf: cache), let nl = d.firstIndex(of: 10),
               let head = try? JSONDecoder().decode(Head.self, from: d[..<nl]), head.version == 1 else { return }
         let size = MemoryLayout<Entry>.stride
@@ -327,6 +328,7 @@ final class Ledger {
             at += f.count * size
             books[f.path] = b
         }
+        savedAt = Date()                       // without a file the first pass is saved as soon as it ends
     }
     func saveNow() { q.sync { if self.unsaved { self.save() } } }
 }

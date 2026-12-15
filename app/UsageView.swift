@@ -156,7 +156,7 @@ struct TokenCard: View {
     static let height: CGFloat = 150
     var title: String {
         switch r.span {
-        case .session: return "Tokens, " + When.hm.string(from: r.start) + " to " + When.hm.string(from: r.end)
+        case .session: return r.rolling ? "Tokens, last 5 hours" : "Tokens, " + When.hm.string(from: r.start) + " to " + When.hm.string(from: r.end)
         case .day: return "Tokens today, by hour"
         case .week: return "Tokens in 7 days, by day"
         }

@@ -41,7 +41,7 @@ enum Check {
             for k in 0..<Int.random(in: 1...3, using: &dice) { put(reply(at, id, model, k == 0 ? [u[0], u[1], u[2], max(1, u[3] - 5)] : u, k == 0 ? text("Working on part \(n).") : tool(n))) }
             if n % 40 == 0 { put(reply(at, "s\(n)", "<synthetic>", [9, 9, 9, 9], text("no"))) }
             if n % 25 == 0 {            // a saved request: whole old conversation inside, must not be counted
-                put("{\"type\":\"api-request-blob\",\"message\":{\"role\":\"assistant\",\"content\":\"\(filler.prefix(30000))\"},\"old\":{\"type\":\"assistant\",\"usage\":{\"output_tokens\":999999}}}\n")
+                put("{\"type\":\"api-request-blob\",\"message\":{\"role\":\"assistant\",\"content\":[\(tool(999)),\(text("WRONG"))]},\"old\":{\"type\":\"assistant\",\"usage\":{\"output_tokens\":999999}}}\n")
             }
             let big = n % 30 == 0 ? Int.random(in: 1_000_000...3_000_000, using: &dice) : Int.random(in: 200...60_000, using: &dice)
             put(user(at, big))
@@ -133,6 +133,7 @@ enum Check {
         let w = ws.first { $0.id == "run0" }!
         expect(w.desc == "Demo worker" && w.session == "Demo session" && w.doing == "Bash: Step 777" && w.actions.count == 20 && w.brief.hasPrefix("The brief"), "a card has its name, session, action, 20 actions and brief")
         expect(ws.first { $0.id == "fin0" }?.result == "All done.\nSecond line.", "a finished one has its result")
+        expect(ws.allSatisfy { !$0.lastText.contains("WRONG") && !$0.actions.contains { $0.words.contains("999") } }, "saved requests are not shown as actions")
         compare(s.ledger, .week, now, "first count")
         compare(s.ledger, .day, now, "first count")
         compare(s.ledger, .session, now, "first count")

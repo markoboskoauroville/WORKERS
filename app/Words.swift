@@ -19,6 +19,7 @@ enum Words {
         case "Agent", "Task": return "Starting a worker: " + clip(s("description"), 70)
         case "SendMessage": return "Messaging " + clip(s("to"), 40)
         case "ToolSearch": return "Loading tools"
+        case "SubagentHandback": return "Handing back its report"
         case "Skill": return "Using the skill " + clip(s("skill"), 40)
         case "Monitor": let d = s("description"); return d.isEmpty ? "Watching a process" : "Watching: " + clip(d, 80)
         case "TaskStop", "KillShell": return "Stopping a task"

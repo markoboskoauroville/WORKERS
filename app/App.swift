@@ -12,6 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let store = Store.shared
     let limits = LimitReader()
 
+    static let size: (Int, Int) = {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--size"), i + 1 < a.count else { return (600, 780) }
+        let n = a[i + 1].split(separator: "x").compactMap { Int($0) }
+        return n.count == 2 ? (n[0], n[1]) : (600, 780)
+    }()
     static let behind = CommandLine.arguments.contains("--behind")
 
     static func main() {
@@ -62,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func showWindow() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 780),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: AppDelegate.size.0, height: AppDelegate.size.1),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = APP_NAME
