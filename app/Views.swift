@@ -13,6 +13,29 @@ final class Store: ObservableObject {
     @Published var expanded: Set<String> = []
     @Published var focus: String?
     @Published var loaded = false
+    @Published var progress = Progress()
+    @Published var limits = Limits()
+    @Published var report = UsageReport()
+    @Published var usageOpen = false { didSet { if usageOpen { count() } } }
+    @Published var span = Span(rawValue: UserDefaults.standard.string(forKey: "span") ?? "") ?? .day {
+        didSet { UserDefaults.standard.set(span.rawValue, forKey: "span"); count() }
+    }
+    private var asking = false, again = false
+    func count() {
+        guard usageOpen else { return }
+        if asking { again = true; return }
+        asking = true
+        let s = Scanner.shared
+        let reset = limits["five_hour"]?.resets, want = span
+        s.q.async {
+            let live = s.live
+            s.ledger.ask(want, sessionReset: reset, live: live) { r in
+                self.asking = false
+                if r.span == self.span, r != self.report { self.report = r }
+                if self.again { self.again = false; self.count() }
+            }
+        }
+    }
     @Published var filter: Filter {
         didSet {
             UserDefaults.standard.set(filter.rawValue, forKey: "filter")
@@ -60,13 +83,17 @@ struct MainView: View {
         VStack(spacing: 0) {
             TopBar()
             Rectangle().fill(Site.ln).frame(height: 1)
+            UsageStrip()
+            Rectangle().fill(Site.ln).frame(height: 1)
             GeometryReader { g in
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 18) {
-                            CountLine()
-                            FilterRow()
-                            WorkerList()
+                            if store.usageOpen { UsageView() } else {
+                                CountLine()
+                                FilterRow()
+                                WorkerList()
+                            }
                             Text("\u{00A9} 2026 Mantra Production")
                                 .font(Site.sans(12)).foregroundStyle(Site.mu.opacity(0.8))
                                 .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.vertical, 16)
@@ -137,7 +164,9 @@ struct CountLine: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { big; small }
                 VStack(alignment: .leading, spacing: 2) { big; small }
             }
-            Text(store.loaded ? "Claude Code workers on this Mac, live" : "Reading the workers\u{2026}")
+            Text(!store.loaded ? "Looking for the workers\u{2026}"
+                 : store.progress.done ? "Claude Code workers on this Mac, live"
+                 : "Live. Reading the earlier ones: \(store.progress.read) of \(store.progress.total)")
                 .font(Site.sans(13)).foregroundStyle(Site.mu)
         }
         .accessibilityElement(children: .combine)
@@ -172,7 +201,9 @@ struct WorkerList: View {
     @EnvironmentObject var store: Store
     var body: some View {
         let groups = store.groups()
-        if groups.isEmpty {
+        if groups.isEmpty && !(store.loaded && store.progress.done) {
+            Color.clear.frame(height: 60)
+        } else if groups.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text(store.filter == .running ? "No worker is running now." : "No workers in this view.")
                     .font(Site.sans(15, .medium)).foregroundStyle(Site.ink)
@@ -253,8 +284,8 @@ struct WorkerCard: View {
     var metaLine: String {
         var p: [String] = []
         if !elapsed.isEmpty { p.append(elapsed) }
-        p.append("\(w.tools)\(w.toolsPartial ? "+" : "") tools")
-        if w.outTokens > 0 { p.append(Words.tokens(w.outTokens) + " out") }
+        if let n = w.tools { p.append(n == 1 ? "1 tool" : "\(n) tools") }
+        if let n = w.outTokens, n > 0 { p.append(Words.tokens(n) + " out") }
         if w.context > 0 { p.append(Words.tokens(w.context) + " context") }
         if let s = w.started { p.append("started " + WorkerCard.hm.string(from: s)) }
         if w.status != .running { p.append("last " + WorkerCard.hm.string(from: w.lastAt)) }

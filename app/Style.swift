@@ -38,6 +38,15 @@ enum Site {
         default: return mu
         }
     }
+    static func chart(_ m: Model) -> Color {
+        switch m {
+        case .sonnet: return Color(hex: 0x3f8fd9)
+        case .opus: return Color(hex: 0xd97326)
+        case .fable: return Color(hex: 0xb45fc4)
+        case .haiku: return Color(hex: 0x3fa35c)
+        case .other: return Color(hex: 0x8a7f72)
+        }
+    }
     static func statusColor(_ s: WStatus) -> Color {
         switch s {
         case .running: return ac2

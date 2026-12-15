@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 6
+let VERSION = 7
 let APP_NAME = "Workers (Mantra)"
 
 @main
@@ -10,25 +10,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var window: NSWindow?
     var clock: Timer?
     let store = Store.shared
+    let limits = LimitReader()
+
+    static let behind = CommandLine.arguments.contains("--behind")
 
     static func main() {
-        if CommandLine.arguments.contains("--dump") { Scanner.shared.dump(); exit(0) }
+        if CommandLine.arguments.contains("--dump") { _ = Scanner.shared.dump(); exit(0) }
         let app = NSApplication.shared
         app.delegate = AppDelegate.shared
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(behind ? .accessory : .regular)
         app.run()
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         mainMenu()
         if store.filter == .all { Scanner.shared.setHorizon(days: 7) }
-        Scanner.shared.onUpdate = { [weak self] ws in
+        Scanner.shared.onUpdate = { [weak self] ws, progress in
             guard let self else { return }
             self.store.workers = ws
+            self.store.progress = progress
             self.store.loaded = true
             self.dockBadge()
         }
+        Scanner.shared.ledger.onProgress = { [weak self] _, _ in
+            DispatchQueue.main.async { self?.store.count() }
+        }
         Scanner.shared.start()
+        limits.onChange = { [weak self] l in
+            guard let self, self.store.limits != l else { return }
+            self.store.limits = l
+        }
+        limits.start()
 
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self, let w = self.window, w.isVisible, w.occlusionState.contains(.visible) else { return }
@@ -37,9 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         RunLoop.main.add(t, forMode: .common)
         clock = t
 
-        if !CommandLine.arguments.contains("--no-window") { showWindow() }
-        Updater.checkAtStart()
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--usage"), i + 1 < args.count, let s = Span(rawValue: args[i + 1].uppercased()) { store.span = s; store.usageOpen = true }
+        if !args.contains("--no-window") { showWindow() }
+        if !AppDelegate.behind { Updater.checkAtStart() }
     }
+
+    func applicationWillTerminate(_ n: Notification) { Scanner.shared.ledger.saveNow() }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showWindow(); return true }
 
@@ -60,11 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             w.delegate = self
             w.contentView = NSHostingView(rootView: MainView().environmentObject(store))
             w.center()
-            w.setFrameAutosaveName("workers.window")
+            if !AppDelegate.behind { w.setFrameAutosaveName("workers.window") }
             w.level = UserDefaults.standard.bool(forKey: "top") ? .floating : .normal
             window = w
         }
         store.now = Date()
+        if AppDelegate.behind { window?.orderBack(nil); return }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }

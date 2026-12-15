@@ -13,11 +13,21 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Check
+        timeout-minutes: 12
+        run: |
+          swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -o check app/Bytes.swift app/Words.swift app/Ledger.swift app/Scanner.swift app/Usage.swift tests/Check.swift
+          ./check
       - name: Build
         run: SIGN=- NO_INSTALL=1 ./build.sh
       - name: Pack
         run: cd build && ditto -c -k --keepParent "$APP.app" app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: build/app.zip
       - name: Release (Latest)
+        if: ${{ !startsWith(github.event.head_commit.message, 'check') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

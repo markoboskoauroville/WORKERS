@@ -36,7 +36,7 @@ enum Words {
     }
 
     static func program(_ cmd: String) -> String? {
-        var c = cmd
+        var c = start(cmd, bytes: 4096)
         for sep in ["&&", "||", ";", "|", "\n"] { c = c.replacingOccurrences(of: sep, with: "\u{1F}") }
         for part in c.split(separator: "\u{1F}") {
             var words = part.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
@@ -63,7 +63,12 @@ enum Words {
         return l.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
     }
 
+    static func start(_ s: String, bytes: Int) -> String {
+        s.utf8.count <= bytes ? s : String(decoding: s.utf8.prefix(bytes), as: UTF8.self)
+    }
+
     static func firstLine(_ s: String, max n: Int = 160) -> String {
+        let s = start(s, bytes: 4096)
         for raw in s.split(whereSeparator: \.isNewline) {
             let l = clean(raw)
             if !l.isEmpty { return clip(l, n) }
@@ -72,6 +77,7 @@ enum Words {
     }
 
     static func lines(_ s: String, _ k: Int, max n: Int = 220) -> String {
+        let s = start(s, bytes: 16384)
         var out: [String] = []
         for raw in s.split(whereSeparator: \.isNewline) {
             let l = clean(raw)
@@ -82,7 +88,7 @@ enum Words {
         return out.joined(separator: "\n")
     }
 
-    static func clip(_ s: String, _ n: Int) -> String { s.count <= n ? s : String(s.prefix(n - 1)) + "\u{2026}" }
+    static func clip(_ s: String, _ n: Int) -> String { s.utf8.count <= n || s.count <= n ? s : String(s.prefix(n - 1)) + "\u{2026}" }
 
     static func modelName(_ m: String) -> String {
         let l = m.lowercased()
@@ -100,7 +106,10 @@ enum Words {
         return "\(sec) s"
     }
 
+    static func axis(_ n: Int) -> String { tokens(n).replacingOccurrences(of: ".0", with: "") }
+
     static func tokens(_ n: Int) -> String {
+        if n >= 1_000_000_000 { return String(format: "%.2fB", Double(n) / 1_000_000_000) }
         if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
         if n >= 1000 { return String(format: "%.1fk", Double(n) / 1000) }
         return "\(n)"
