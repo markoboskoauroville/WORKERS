@@ -45,7 +45,8 @@ final class Tracked {
     init(path: String) {
         self.path = path
         id = Place.workerId(path)
-        (projectDir, sessionId) = Place.session(of: path)
+        let s = Place.session(of: path)
+        projectDir = s.dir; sessionId = s.id
     }
     var parentPath: String { projectDir + "/" + sessionId + ".jsonl" }
     func forget() { lastAt = nil; done = false; handedBack = false; context = 0; raw = []; lastFull = "" }

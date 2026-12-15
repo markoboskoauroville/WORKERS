@@ -255,12 +255,14 @@ final class Ledger {
             for i in mix.indices { g.model[i] += mix[i] }
             let worker = Place.isWorker(path)
             if !worker { g.cwd = b.cwd }
-            g.parts.append(.init(id: path, name: worker ? desc(path) : "The session itself", sum: sum, model: mix))
+            g.parts.append(UsageReport.Row(id: path, name: worker ? desc(path) : "The session itself", sum: sum, model: mix))
             sessions[s.id] = g
         }
-        r.rows = sessions.map { id, g in
-            .init(id: id, name: name(id, g.path, g.cwd), sum: g.sum, model: g.model, parts: g.parts.sorted { ($0.sum.new, $0.id) > ($1.sum.new, $1.id) })
-        }.sorted { ($0.sum.new, $0.id) > ($1.sum.new, $1.id) }
+        func bigger(_ a: UsageReport.Row, _ b: UsageReport.Row) -> Bool { a.sum.new != b.sum.new ? a.sum.new > b.sum.new : a.id < b.id }
+        for (id, g) in sessions {
+            r.rows.append(UsageReport.Row(id: id, name: name(id, g.path, g.cwd), sum: g.sum, model: g.model, parts: g.parts.sorted(by: bigger)))
+        }
+        r.rows.sort(by: bigger)
         return r
     }
 

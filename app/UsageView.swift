@@ -21,9 +21,10 @@ enum When {
 }
 
 extension Limits {
-    var slots: [(kind: String, limit: Limit?)] {
+    struct Slot: Identifiable { let kind: String, limit: Limit?; var id: String { kind } }
+    var slots: [Slot] {
         let fixed = ["five_hour", "seven_day", "seven_day_fable"]
-        return fixed.map { ($0, self[$0]) } + all.filter { !fixed.contains($0.kind) }.map { ($0.kind, $0) }
+        return fixed.map { Slot(kind: $0, limit: self[$0]) } + all.filter { !fixed.contains($0.kind) }.map { Slot(kind: $0.kind, limit: $0) }
     }
     var missing: [String] { slots.filter { $0.limit == nil }.map { Limit.name($0.kind) } }
     func stale(_ now: Date) -> Bool { at.map { now.timeIntervalSince($0) > 900 } ?? true }
@@ -68,7 +69,7 @@ struct LimitRow: View {
     @EnvironmentObject var store: Store
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
-            ForEach(store.limits.slots, id: \.kind) { s in LimitCell(kind: s.kind, limit: s.limit, now: store.now) }
+            ForEach(store.limits.slots) { s in LimitCell(kind: s.kind, limit: s.limit, now: store.now) }
         }
         .opacity(store.limits.stale(store.now) ? 0.6 : 1)
     }
