@@ -176,6 +176,38 @@ enum Check {
         expect(Limits.parse(Data("{}".utf8)) == nil && Limits.parse(Data("{\"at\":5}".utf8))?.limits.isEmpty == true, "an empty report gives no limits")
         expect(Bytes.time("2026-12-15T13:52:04.123Z").map { abs($0 - 1797342724.123) < 0.001 } == true && Bytes.time("2024-02-29T00:00:00Z") == 1709164800 && Bytes.time("x") == nil, "time stamps")
 
+        func gv(_ body: String, at: Double = 1000, now: Double = 1010) -> GuardView {
+            GuardView.make(Data("{\"at\":\(at),\(body)}".utf8), now: Date(timeIntervalSince1970: now))
+        }
+        let lm = "\"limits\":{\"disk_warn\":60,\"disk_pause\":40,\"disk_stop\":25,\"swap_warn\":12,\"swap_pause\":24,\"swap_stop\":30}"
+        func g(_ disk: String, _ ext: String, _ swap: String, _ pr: String, _ level: String, _ jobs: String = "[]", _ top: String = "[[6.6,\"Resolve\"]]") -> GuardView {
+            gv("\"disk\":\(disk),\"ext\":\(ext),\"swap\":\(swap),\"pressure\":\"\(pr)\",\"level\":\"\(level)\",\"jobs\":\(jobs),\"top\":\(top),\(lm)")
+        }
+        let fine = g("200", "381.5", "2", "normal", "ok")
+        expect(fine.tone == .ok && !fine.down && fine.sentence == "Room for one more heavy job." && fine.cells.map { $0.tone } == [.ok, .ok, .ok] && fine.cells[0].value == "normal", "guard: fine")
+        let one = g("200", "381.5", "2", "normal", "ok", "[{\"name\":\"room X\",\"mem\":1.5,\"now\":1.1,\"frozen\":false}]")
+        expect(one.sentence == "One heavy job is running: room X. Wait before starting another." && one.jobs == [.init(name: "room X", now: 1.1, declared: 1.5, frozen: false)], "guard: a heavy job running")
+        let wn = g("49.7", "381.5", "12.6", "warn", "warn")
+        expect(wn.tone == .warn && wn.cells[0].tone == .warn && wn.cells[1].tone == .warn && wn.cells[1].value == "49 GB free" && wn.sentence == "The Mac disk is getting full: 49 GB free.", "guard: warn")
+        let wm = g("200", "381.5", "12.6", "warn", "warn")
+        expect(wm.sentence == "The Mac is short of memory: 12.6 GB is on disk. Resolve uses the most.", "guard: memory warn names the biggest program")
+        let pa = g("39", "381.5", "5", "normal", "pause", "[{\"name\":\"j\",\"mem\":2,\"now\":0.5,\"frozen\":true}]")
+        expect(pa.tone == .pause && pa.cells[1].tone == .pause && pa.sentence == "Our jobs are frozen until there is room again." && pa.jobs[0].frozen, "guard: pause")
+        let st = g("20", "381.5", "31", "critical", "stop")
+        expect(st.tone == .stop && st.cells[0].tone == .stop && st.cells[0].value == "full" && st.cells[1].tone == .stop && st.sentence == "The Mac is at its limit. Close Resolve if you don't need it.", "guard: stop")
+        expect(g("200", "381.5", "2", "critical", "ok").cells[0].tone == .stop, "guard: critical pressure is red even when the level says ok")
+        expect(g("200", "381.5", "2", "normal", "stop").tone == .stop && g("200", "381.5", "2", "normal", "stop").sentence.hasPrefix("The Mac is at its limit"), "guard: the file's level counts")
+        let ne = g("200", "null", "2", "normal", "ok")
+        expect(ne.cells[2].value == "not connected" && ne.cells[2].muted && ne.tone == .ok, "guard: drive not connected is not an alarm")
+        let old = GuardView.make(Data("{\"at\":1000,\"disk\":200,\"ext\":null,\"swap\":1,\"pressure\":\"normal\",\"level\":\"ok\",\"jobs\":[],\"top\":[]}".utf8), now: Date(timeIntervalSince1970: 1061))
+        expect(old.down && old.cells.isEmpty && old.sentence == "The guard isn't running" && old.tone == .stop, "guard: older than 60 s shows no numbers")
+        expect(!gv("\"disk\":200,\"swap\":1", at: 1000, now: 1060).down, "guard: 60 s is still current")
+        let miss = GuardView.make(nil, now: Date())
+        expect(miss.down && miss.sentence == "The guard isn't running" && miss.cells.isEmpty, "guard: missing file")
+        let bad = GuardView.make(Data("{\"at\": 12".utf8), now: Date())
+        expect(bad.down && bad.cells.isEmpty && GuardView.make(Data("[]".utf8), now: Date()).down && GuardView.make(Data("{}".utf8), now: Date()).down, "guard: broken JSON")
+        expect(gv("\"swap\":1").cells[1].value == "unknown" && !gv("\"swap\":1").down, "guard: a field missing does not crash")
+
         try? FileManager.default.removeItem(atPath: root)
         print(failed == 0 ? "ALL OK" : "\(failed) FAILED")
         exit(failed == 0 ? 0 : 1)

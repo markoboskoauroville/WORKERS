@@ -16,7 +16,7 @@ jobs:
       - name: Check
         timeout-minutes: 12
         run: |
-          swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -o check app/Bytes.swift app/Words.swift app/Ledger.swift app/Scanner.swift app/Usage.swift tests/Check.swift
+          swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -o check app/Bytes.swift app/Words.swift app/Ledger.swift app/Scanner.swift app/Usage.swift app/Guard.swift tests/Check.swift
           ./check
       - name: Build
         run: SIGN=- NO_INSTALL=1 ./build.sh

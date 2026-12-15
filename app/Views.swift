@@ -15,6 +15,7 @@ final class Store: ObservableObject {
     @Published var loaded = false
     @Published var progress = Progress()
     @Published var limits = Limits()
+    @Published var guardView = GuardView.off("The guard isn't running")
     @Published var report = UsageReport()
     @Published var usageOpen = false { didSet { if usageOpen { count() } } }
     @Published var span = Span(rawValue: UserDefaults.standard.string(forKey: "span") ?? "") ?? .day {
@@ -84,6 +85,8 @@ struct MainView: View {
             TopBar()
             Rectangle().fill(Site.ln).frame(height: 1)
             UsageStrip()
+            Rectangle().fill(Site.ln).frame(height: 1)
+            GuardStrip()
             Rectangle().fill(Site.ln).frame(height: 1)
             GeometryReader { g in
                 ScrollViewReader { proxy in

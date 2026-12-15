@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 8
+let VERSION = 9
 let APP_NAME = "Workers (Mantra)"
 
 @main
@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var clock: Timer?
     let store = Store.shared
     let limits = LimitReader()
+    let guardReader = GuardReader()
 
     static let size: (Int, Int) = {
         let a = CommandLine.arguments
@@ -47,6 +48,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             self.store.limits = l
         }
         limits.start()
+        guardReader.onChange = { [weak self] v in
+            guard let self else { return }
+            self.store.guardView = v
+            self.dockBadge()
+        }
+        guardReader.start()
 
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self, let w = self.window, w.isVisible, w.occlusionState.contains(.visible) else { return }
@@ -104,7 +111,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func dockBadge() {
         let n = store.running.count
-        NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
+        let g = store.guardView
+        if g.tone == .ok && !g.down {
+            NSApp.dockTile.contentView = nil
+            NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
+        } else {
+            NSApp.dockTile.badgeLabel = nil
+            let v = DockBadgeView(frame: NSRect(x: 0, y: 0, width: 128, height: 128))
+            v.text = n > 0 ? "\(n)" : "!"
+            v.color = NSColor(GuardStyle.color(g.tone, down: g.down))
+            NSApp.dockTile.contentView = v
+        }
+        NSApp.dockTile.display()
     }
 
     func fill(_ menu: NSMenu) {
@@ -170,5 +188,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             ns.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 1.5, dy: 1.5)).fill(); return true
         }
         return img
+    }
+}
+
+final class DockBadgeView: NSView {
+    var text = "", color = NSColor.red
+    override func draw(_ r: NSRect) {
+        NSApp.applicationIconImage?.draw(in: bounds)
+        let d: CGFloat = 52, box = NSRect(x: bounds.maxX - d - 2, y: bounds.maxY - d - 2, width: d, height: d)
+        color.setFill(); NSBezierPath(ovalIn: box).fill()
+        let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 32, weight: .bold), .foregroundColor: NSColor.black]
+        let sz = (text as NSString).size(withAttributes: a)
+        (text as NSString).draw(at: NSPoint(x: box.midX - sz.width / 2, y: box.midY - sz.height / 2), withAttributes: a)
     }
 }
