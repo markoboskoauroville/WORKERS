@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 7
+let VERSION = 8
 let APP_NAME = "Workers (Mantra)"
 
 @main
@@ -62,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func applicationWillTerminate(_ n: Notification) { Scanner.shared.ledger.saveNow() }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showWindow(); return true }
 

@@ -119,10 +119,6 @@ struct TopBar: View {
     @AppStorage("top") private var top = false
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("", isOn: Binding(get: { true }, set: { on in if !on { DispatchQueue.main.async { NSApp.terminate(nil) } } }))
-                .toggleStyle(.switch).tint(Site.ac).labelsHidden().controlSize(.small)
-                .accessibilityLabel("On").accessibilityIdentifier("off")
-                .help("OFF quits Workers (Mantra)")
             RingMark(size: 22)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("Workers").font(Site.sans(17, .semibold)).foregroundStyle(Site.ink)
@@ -130,11 +126,13 @@ struct TopBar: View {
             }
             .fixedSize()
             Spacer(minLength: 8)
-            Toggle("", isOn: $top)
-                .toggleStyle(.switch).tint(Site.ac).labelsHidden().controlSize(.small)
-                .accessibilityLabel("Top").accessibilityIdentifier("top")
-            Text("TOP").font(Site.mono(11, .semibold)).tracking(1.2).foregroundStyle(top ? Site.ink : Site.mu)
+            Text("TOP").font(Site.mono(12, .semibold)).tracking(1.2).foregroundStyle(top ? Site.ac2 : Site.mu)
+                .frame(width: 44, height: 28).contentShape(Rectangle())
                 .onTapGesture { top.toggle() }
+                .help(top ? "Stays above all windows. Click to switch off." : "Keep above all windows")
+                .accessibilityElement().accessibilityLabel("Top").accessibilityValue(top ? "on" : "off")
+                .accessibilityIdentifier("top").accessibilityAddTraits(.isButton)
+                .accessibilityAction { top.toggle() }
             Text("v\(VERSION)").font(Site.mono(12)).foregroundStyle(Site.mu).padding(.leading, 6)
             Button { AppDelegate.shared.window?.performClose(nil) } label: {
                 Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 28)
