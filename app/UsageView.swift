@@ -52,7 +52,12 @@ struct LimitCell: View {
         let p = over ? nil : limit?.percent
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Limit.name(kind)).font(Site.sans(12, .medium)).foregroundStyle(Site.mu).lineLimit(1).minimumScaleFactor(0.85)
+                ViewThatFits(in: .horizontal) {
+                    Text(Limit.name(kind)).fixedSize()
+                    Text(Limit.name(kind).replacingOccurrences(of: " models", with: "")).fixedSize()
+                    Text(Limit.name(kind)).lineLimit(1)
+                }
+                .font(Site.sans(12, .medium)).foregroundStyle(Site.mu)
                 Spacer(minLength: 0)
                 Text(p.map { "\(Int($0.rounded()))%" } ?? "\u{2013}").font(Site.sans(15, .semibold)).monospacedDigit()
                     .foregroundStyle(p == nil ? Site.mu : (p! >= 90 ? Site.er : Site.ink))
@@ -77,16 +82,27 @@ struct LimitRow: View {
 
 struct UsageStrip: View {
     @EnvironmentObject var store: Store
+    var body: some View {
+        Button { store.usageOpen.toggle() } label: { LimitRow() }
+            .buttonStyle(StripStyle())
+            .focusable(false)
+            .axButton("Usage", id: "usage", value: store.limits.all.map { "\(Limit.name($0.kind)) \(Int($0.percent))%" }.joined(separator: ", ")) { store.usageOpen.toggle() }
+    }
+}
+
+struct StripStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { StripBody(configuration: configuration) }
+}
+struct StripBody: View {
+    let configuration: ButtonStyleConfiguration
     @State private var hot = false
     var body: some View {
-        LimitRow()
+        configuration.label
             .padding(.horizontal, 24).padding(.vertical, 12)
             .background(hot ? Site.rs : Site.bg)
+            .opacity(configuration.isPressed ? 0.75 : 1)
             .contentShape(Rectangle())
-            .onTapGesture { store.usageOpen.toggle() }
             .onHover { inside in hot = inside; if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }
-            .help(store.usageOpen ? "Back to the workers" : "Open the usage view")
-            .axButton("Usage", id: "usage", value: store.limits.all.map { "\(Limit.name($0.kind)) \(Int($0.percent))%" }.joined(separator: ", ")) { store.usageOpen.toggle() }
     }
 }
 
@@ -353,7 +369,7 @@ struct SessionsCard: View {
                 NumberRow(values: NumberRow<Text>.of(row.sum)) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if let c = chevron { Text(Image(systemName: c)).font(.system(size: 9, weight: .semibold)).foregroundStyle(Site.mu).frame(width: 12) }
-                        Text(row.name).font(Site.sans(13, chevron == nil ? .regular : .medium)).foregroundStyle(Site.ink).lineLimit(1).truncationMode(.tail)
+                        Text(row.name).font(Site.sans(13, chevron == nil ? .regular : .medium)).foregroundStyle(Site.ink).lineLimit(2).truncationMode(.tail)
                     }
                 }
                 GeometryReader { g in
